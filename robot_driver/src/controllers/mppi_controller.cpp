@@ -57,6 +57,32 @@ RobotState toMppiState(const quad_msgs::msg::RobotState& msg) {
 
 }  // namespace
 
+void ThighJitter::add(const RobotState& state, int64_t time) {
+  if (time == time_[0]) return;  // the driver's loop can see a state twice
+
+  // Only over evenly spaced states: a dropped one would look like oscillation
+  const bool even = time - time_[0] == time_[0] - time_[1];
+  count_ += even;
+
+  for (int i = 0; i < kThighs; ++i) {
+    const double velocity = state.dq[kLegJoints * i + 1];
+    const double change = velocity - 2.0 * velocity_[0][i] + velocity_[1][i];
+    if (even) sum_[i] += change * change;
+    velocity_[1][i] = velocity_[0][i];
+    velocity_[0][i] = velocity;
+  }
+  time_[1] = time_[0];
+  time_[0] = time;
+}
+
+double ThighJitter::take() {
+  const double worst = *std::max_element(sum_, sum_ + kThighs);
+  const double rms = count_ > 0 ? std::sqrt(worst / count_) : 0.0;
+  std::fill(sum_, sum_ + kThighs, 0.0);
+  count_ = 0;
+  return rms;
+}
+
 MppiController::MppiController(rclcpp::Node::SharedPtr node,
                                const std::string& robot_ns,
                                std::shared_ptr<quad_utils::QuadKD2> quadKD,
@@ -102,6 +128,7 @@ bool MppiController::computeLegCommandArray(
 
     state_ = state;
     state_time_ = now;
+    jitter_.add(state, now);
     command = command_;
     age = now - command_time_;
   }
@@ -122,7 +149,9 @@ bool MppiController::computeLegCommandArray(
     motors.resize(kLegJoints);
     for (int joint = 0; joint < kLegJoints; ++joint) {
       const int j = mppiJoint(leg, joint);
-      robot_driver_utils::loadMotorCommandMsg(command->q[j], 0, command->tau[j],
+      // Without a position loop the target is kPosStopF, far outside the joint
+      const double target = command->q[j] == kPosStopF ? 0.0 : command->q[j];
+      robot_driver_utils::loadMotorCommandMsg(target, 0, command->tau[j],
                                               command->kp[j], command->kd[j],
                                               motors.at(joint));
     }
@@ -178,6 +207,7 @@ void MppiController::run(RobotMPPI& mppi) {
     state_arrived_.wait(
         lock, [&] { return interrupted() || state_time_ >= next_solve; });
     if (interrupted()) return;
+    if (solves == 0) jitter_.take();  // discard the stand pose's
 
     const RobotState state = state_;
     const double t = (state_time_ - start) / 1e9;
@@ -206,15 +236,18 @@ void MppiController::run(RobotMPPI& mppi) {
         task.end_on == TaskEnd::Success && mppi.task_success();
     const bool ended = complete || t >= task.sim_duration;
     if (ended) command_.reset();
+    const bool report = solves % 100 == 0 || ended;
+    const double jitter = report ? jitter_.take() : 0.0;
 
     lock.unlock();
     if (solves == 1) RCLCPP_INFO(node_->get_logger(), "MPPI took over");
-    if (solves % 100 == 0 || ended) {
+    if (report) {
       RCLCPP_INFO(node_->get_logger(),
                   "MPPI t=%.1f s, x=%.2f y=%.2f z=%.3f m, solve avg %.1f max "
-                  "%.1f ms, %d of %d steps missed",
+                  "%.1f ms, %d of %d steps missed, thigh jitter %.2f rad/s",
                   t, state.pos[0], state.pos[1], state.pos[2],
-                  solve_sum / solves, solve_max, missed, solves + missed);
+                  solve_sum / solves, solve_max, missed, solves + missed,
+                  jitter);
     }
     if (ended) {
       RCLCPP_INFO(node_->get_logger(), "MPPI %s, holding the stand pose",

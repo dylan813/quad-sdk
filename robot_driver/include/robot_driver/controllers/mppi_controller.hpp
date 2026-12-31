@@ -11,6 +11,31 @@
 #include <string>
 #include <thread>
 
+//! Velocity oscillation of the thigh joints, as muscle_mppi's logs measure it.
+/*!
+   Per thigh, the RMS of the second difference of its velocity over successive
+   states (rad/s): near zero for smooth motion, large when it alternates from
+   state to state.
+*/
+class ThighJitter {
+ public:
+  /// Add a state; time is its stamp (ns)
+  void add(const RobotState& state, int64_t time);
+
+  /// The worst thigh's jitter since the last call
+  double take();
+
+ private:
+  static constexpr int kThighs = 4;
+
+  /// Velocities and stamps of the last two states, newest first
+  double velocity_[2][kThighs] = {};
+  int64_t time_[2] = {};
+
+  double sum_[kThighs] = {};
+  int count_ = 0;
+};
+
 //! Runs a muscle_mppi task (robot_mppi.h) as a leg controller.
 /*!
    A worker thread solves MPPI once per task dt of the robot state's clock; the
@@ -65,6 +90,7 @@ class MppiController : public LegController {
   /// Newest state and its stamp (ns)
   RobotState state_;
   int64_t state_time_ = 0;
+  ThighJitter jitter_;
 
   /// Times the robot has stood, the stamp of the last (ns), and which of them
   /// the last run was for

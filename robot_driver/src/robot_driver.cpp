@@ -330,10 +330,11 @@ void RobotDriver::initLegController() {
                  "Learned policy requested but built without ONNX Runtime");
     leg_controller_ = nullptr;
 #endif
-  } else if (controller_id_ == "mppi_pd") {
+  } else if (controller_id_ == "mppi_pd" || controller_id_ == "mppi_muscle") {
 #ifdef HAS_MUSCLE_MPPI
     leg_controller_ = std::make_shared<MppiController>(
-        node_, robot_ns, quadKD2_, Actuation::PD);
+        node_, robot_ns, quadKD2_,
+        controller_id_ == "mppi_pd" ? Actuation::PD : Actuation::Muscle);
 #else
     RCLCPP_FATAL(node_->get_logger(),
                  "MPPI requested but built without muscle_mppi");
