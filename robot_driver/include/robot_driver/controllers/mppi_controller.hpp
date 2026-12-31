@@ -79,6 +79,9 @@ class MppiController : public LegController {
   /// Task name and cost ("joint" or "activation") in muscle_mppi's task file
   std::string task_, cost_;
 
+  /// Task file relative to muscle_mppi or absolute; empty for the variant's own
+  std::string task_file_;
+
   /// Time to hold the stand pose before MPPI takes over (s)
   double stand_time_;
 

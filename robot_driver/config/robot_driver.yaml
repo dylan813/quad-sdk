@@ -55,6 +55,10 @@
       mppi:
         task: walk        # in muscle_mppi's tasks_pd.yaml (PD) or tasks.yaml (muscle)
         cost: activation       # joint or activation: which of the task's cost blocks
+        # Task file with the task, in muscle_mppi (or an absolute path); "" for
+        # the variant's own. With one policy sample, trained for that cost:
+        # analysis/log/learning/<pd|muscle>_walk_<cost>/runtime/walk_policy1_mppi30.yaml
+        task_file: "analysis/log/learning/muscle_walk_activation/runtime/walk_policy1_mppi30.yaml"
         stand_time: 1.0   # s holding the stand pose before MPPI takes over
 
     underbrush_swing:

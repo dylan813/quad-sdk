@@ -92,6 +92,8 @@ MppiController::MppiController(rclcpp::Node::SharedPtr node,
                                   std::string("walk"));
   quad_utils::loadROSParamDefault(node_, "robot_driver.mppi.cost", cost_,
                                   std::string("joint"));
+  quad_utils::loadROSParamDefault(node_, "robot_driver.mppi.task_file",
+                                  task_file_, std::string());
   quad_utils::loadROSParamDefault(node_, "robot_driver.mppi.stand_time",
                                   stand_time_, 1.0);
 
@@ -170,9 +172,12 @@ void MppiController::work() {
     while (true) {
       // Built on this thread, which its OpenMP settings apply to, and anew for
       // every run, so that the task starts over
-      const auto mppi = make_robot_mppi(actuation_, task_, "", *cost);
-      RCLCPP_INFO(node_->get_logger(), "MPPI ready: task %s, %s cost",
-                  task_.c_str(), cost_.c_str());
+      const auto mppi = make_robot_mppi(actuation_, task_,
+                                        repo_path(task_file_), *cost);
+      RCLCPP_INFO(node_->get_logger(),
+                  "MPPI ready: task %s, %s cost, %d policy samples",
+                  task_.c_str(), cost_.c_str(),
+                  mppi->task().policy.num_samples);
       run(*mppi);
 
       std::lock_guard<std::mutex> lock(mutex_);
