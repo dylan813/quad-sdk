@@ -24,6 +24,8 @@ colcon build --packages-select robot_driver
 
 Optional dependency: **ONNX Runtime** — if available, the `learned_policy` controller is compiled for running learned locomotion policies.
 
+Optional dependency: **muscle_mppi** — if the environment variable `muscle_mppi_DIR` names its `controllers/build` folder, the `mppi_controller` is compiled.
+
 ## Unit Tests
 
 ```bash
@@ -58,6 +60,7 @@ The driver is a single node (`robot_driver_node`) composed of three pluggable ab
    - `joint_controller` — direct joint-space PD tracking.
    - `underbrush_inverse_dynamics` — swing-leg variant for the Underbrush platform.
    - `learned_policy` — ONNX-policy controller running at a separate `policy_inference_rate`.
+   - `mppi_controller` — runs a `muscle_mppi` task on the Go2 (`controller: mppi_pd`); configured by `robot_driver.mppi`.
 
 ## Config
 

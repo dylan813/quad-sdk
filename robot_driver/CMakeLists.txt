@@ -46,6 +46,16 @@ else()
   message(STATUS "ONNX Runtime not found — building without learned policy support")
 endif()
 
+# muscle_mppi is optional — only needed for the MPPI controller. Set the
+# environment variable muscle_mppi_DIR to its controllers/build folder.
+find_package(muscle_mppi QUIET)
+
+if(muscle_mppi_FOUND)
+  message(STATUS "Found muscle_mppi: ${muscle_mppi_DIR}")
+else()
+  message(STATUS "muscle_mppi not found — building without the MPPI controller")
+endif()
+
 # uncomment the following section in order to fill in
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
@@ -87,6 +97,10 @@ if(ONNXRUNTIME_LIB)
   list(APPEND ROBOT_DRIVER_SOURCES src/controllers/learned_policy.cpp)
 endif()
 
+if(muscle_mppi_FOUND)
+  list(APPEND ROBOT_DRIVER_SOURCES src/controllers/mppi_controller.cpp)
+endif()
+
 add_library(robot_driver SHARED ${ROBOT_DRIVER_SOURCES})
 
 target_include_directories(robot_driver PUBLIC
@@ -124,6 +138,14 @@ if(ONNXRUNTIME_LIB)
   if(ONNXRUNTIME_CUDA_PROVIDER)
     target_link_libraries(robot_driver ${ONNXRUNTIME_CUDA_PROVIDER})
   endif()
+endif()
+
+if(muscle_mppi_FOUND)
+  target_compile_definitions(robot_driver PUBLIC HAS_MUSCLE_MPPI)
+  target_link_libraries(robot_driver muscle_mppi)
+  # Not in a system folder, so the installed library must know where it is
+  set_target_properties(robot_driver PROPERTIES
+    INSTALL_RPATH "$<TARGET_FILE_DIR:muscle_mppi>")
 endif()
 
 ament_target_dependencies(robot_driver

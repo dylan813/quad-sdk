@@ -34,6 +34,9 @@
 #ifdef HAS_ONNXRUNTIME
 #include "robot_driver/controllers/learned_policy.hpp"
 #endif
+#ifdef HAS_MUSCLE_MPPI
+#include "robot_driver/controllers/mppi_controller.hpp"
+#endif
 #include "robot_driver/estimators/comp_filter_estimator.hpp"
 #include "robot_driver/estimators/ekf_estimator.hpp"
 #include "robot_driver/estimators/state_estimator.hpp"
