@@ -108,6 +108,7 @@ def launch_robot_group(context, *args, **kwargs):
         robot_type = config["type"]
         controller = config["controller"]
         init_pose = config["init_pose"]
+        match_mppi = config.get("match_mppi", "")
 
         robot_launch_file = PathJoinSubstitution([
             FindPackageShare('quad_utils'), # May Need Changing, Maybe a Launch File that Contains Quad_Spawn
@@ -124,6 +125,7 @@ def launch_robot_group(context, *args, **kwargs):
                     'namespace': TextSubstitution(text=robot_ns),
                     'controller': TextSubstitution(text=controller),
                     'init_pose' : TextSubstitution(text=init_pose),
+                    'match_mppi': TextSubstitution(text=match_mppi),
                     'world': LaunchConfiguration('world'),
                     'use_sim_time': LaunchConfiguration('use_sim_time')
                 }.items()
@@ -180,7 +182,7 @@ def generate_launch_description():
         DeclareLaunchArgument('use_sim_time', default_value='true', description='Whether to use Computer Clock or Sim Clock'),
         DeclareLaunchArgument(
             'robot_configs', default_value=('[{"name": "robot_1", "type": "go2", "controller": "inverse_dynamics", "init_pose": "-x 0.0 -y 0.0 -z 3.0"}]'),
-            description='A JSON List of robot configurations: MUST specify name, type, controller, and spawn pose. init_pose accepts -x/-y/-z and optionally -R/-P/-Y for orientation.'
+            description='A JSON List of robot configurations: MUST specify name, type, controller, and spawn pose. init_pose accepts -x/-y/-z and optionally -R/-P/-Y for orientation. Optional match_mppi (go2 only): "all", or comma-separated property names in go2_description/models/go2/go2_physics.yaml, to simulate with the values muscle_mppi plans with.'
         ),
         DeclareLaunchArgument('scenario', default_value="none", description='Custom Obstacle Scenario to Spawn e.g. Underbrush, Procedural Underbrush)'),
         DeclareLaunchArgument('obstacles', default_value='[]',

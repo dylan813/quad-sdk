@@ -1,0 +1,5 @@
+# Loaded after go2.yaml when match_mppi includes motor_rate (robot_bringup.py):
+# the Gazebo motor loop at one update per 1 ms physics step.
+/**/controller_manager:
+  ros__parameters:
+    update_rate: 1000

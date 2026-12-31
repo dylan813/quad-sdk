@@ -12,6 +12,26 @@ import os
 import xacro
 import yaml
 
+def _matched_properties(match_mppi, robot_type, desc_path):
+    """Expand match_mppi ("", "all", or comma-separated property names) into
+    the names go2.sdf.xacro takes, checked against go2_physics.yaml."""
+    if not match_mppi:
+        return ''
+    if robot_type != 'go2':
+        raise RuntimeError(f"[robot_bringup] match_mppi is only available for go2, not {robot_type}")
+
+    with open(os.path.join(desc_path, 'models', robot_type, 'go2_physics.yaml')) as f:
+        known = list(yaml.safe_load(f))
+    if match_mppi == 'all':
+        return ','.join(known)
+
+    names = [name.strip() for name in match_mppi.split(',')]
+    unknown = [name for name in names if name not in known]
+    if unknown:
+        raise RuntimeError(f"[robot_bringup] Unknown match_mppi properties {unknown}; expected all, or any of {known}")
+    return ','.join(names)
+
+
 def load_robot_params(context, *args, **kwargs):
     # Load Robot URDF and Robot Centric Parameters
     robot_type = LaunchConfiguration('robot_type').perform(context)
@@ -70,13 +90,20 @@ def load_robot_params(context, *args, **kwargs):
     urdf_path = os.path.join(desc_path, 'models', robot_type, 'urdf', urdf_file)
     sdf_path = os.path.join(desc_path, 'models', robot_type, sdf_file)
 
-    controller_config_path = os.path.join(FindPackageShare('quad_utils').perform(context), 'config', config_file)
+    config_path = os.path.join(FindPackageShare('quad_utils').perform(context), 'config')
+    controller_config_path = os.path.join(config_path, config_file)
+    matched = _matched_properties(LaunchConfiguration('match_mppi').perform(context), robot_type, desc_path)
 
     # Load URDF and SDF from disk
     urdf = xacro.process_file(urdf_path).toxml()
     sdf = xacro.process_file(
         sdf_path,
-        mappings={"namespace": namespace, "controller_config_path": controller_config_path},
+        mappings={
+            "namespace": namespace,
+            "controller_config_path": controller_config_path,
+            "match_mppi": matched,
+            "motor_rate_config_path": os.path.join(config_path, 'go2_motor_rate_mppi.yaml'),
+        },
     ).toxml()
 
     return [
@@ -391,6 +418,7 @@ def generate_launch_description():
         DeclareLaunchArgument('controller', default_value = 'inverse_kinematics', description='Controller type'),
         DeclareLaunchArgument('estimator', default_value = 'comp_filter', description='State estimator type (comp_filter or ekf_filter)'),
         DeclareLaunchArgument('init_pose', default_value = '-x 2.0 -y 0.0 -z 15', description= "Initial Robot Position"),
+        DeclareLaunchArgument('match_mppi', default_value = '', description='go2 only: "all", or comma-separated properties of go2_physics.yaml to set to the values muscle_mppi plans with'),
         DeclareLaunchArgument('is_hardware', default_value = 'false', description="Simulation or Hardware"),
         DeclareLaunchArgument('mocap', default_value = 'false', description='Launch the Motion Capture Node'),
         DeclareLaunchArgument('use_sim_time', default_value = 'true', description='Use Simulation Clock or Computer Clock'),
